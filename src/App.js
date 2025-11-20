@@ -38,7 +38,6 @@ const fullEditorModules = {
   }
 };
 
-
 export default function App() {
   let creatorIDGlobal = "";
   const [taskType, setTaskType] = useState("");

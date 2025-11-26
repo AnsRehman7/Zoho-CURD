@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
+import PreviewModal from "./Components/PreviewModal";
 
 const fullEditorModules = {
   toolbar: {
@@ -33,9 +34,9 @@ const fullEditorModules = {
         this.quill.root.parentNode.dispatchEvent(
           new CustomEvent("toggle-html", { bubbles: true })
         );
-      }
-    }
-  }
+      },
+    },
+  },
 };
 
 export default function App() {
@@ -53,9 +54,6 @@ export default function App() {
     severity: "success",
   });
 
-
-
-
   const getCreatorDev = async () => {
     const invoiceID = window?.entity_id;
     if (!invoiceID || !window?.ZOHO?.CRM?.API?.getRecord) return;
@@ -66,7 +64,6 @@ export default function App() {
       });
       const record = response?.data?.[0] || {};
       const creatorIDFromCRM = record.Creator_ID_Dev || "";
-      console.log("Fetched Creator ID from CRM:", creatorIDFromCRM);
       creatorIDGlobal = creatorIDFromCRM;
     } catch (err) {
       console.error(err);
@@ -80,7 +77,6 @@ export default function App() {
         return Array.isArray(raw) ? raw[0] : raw;
       };
       const invoice_ID = getInvoiceID();
-      console.log("Invoice ID for Dynamic Invoice function:", invoice_ID);
 
       const func_name = "dynamiccraeterecincreator1";
       const req_data = {
@@ -90,11 +86,9 @@ export default function App() {
       };
 
       await window.ZOHO.CRM.FUNCTIONS.execute(func_name, req_data);
-      console.log("Dynamic Invoice executed successfully.");
-
       await getCreatorDev();
     } catch (error) {
-      console.error("Dynamic Invoice error:", error);
+      console.error(error);
     }
   };
 
@@ -132,13 +126,10 @@ export default function App() {
   useEffect(() => {
     const container = document.querySelector(".ql-toolbar");
     if (!container) return;
-
-    const toggle = () => setHtmlMode(prev => !prev);
-
+    const toggle = () => setHtmlMode((p) => !p);
     container.addEventListener("toggle-html", toggle);
     return () => container.removeEventListener("toggle-html", toggle);
   }, []);
-
 
   const cleanHTML = (html) => {
     return html
@@ -174,9 +165,7 @@ export default function App() {
       parsedSummary = parsedSummary.replace(regex, (_, field) => invoiceData[field] || "");
 
       setSummary(parsedSummary);
-      // setImportantNotice(record?.Important_Notice || "");
       setImportantNotice(cleanHTML(record?.Important_Notice || ""));
-
     } catch (err) {
       setSummary("");
       setImportantNotice("");
@@ -215,8 +204,6 @@ export default function App() {
           response?.details?.status === "success";
 
         if (ok) {
-          setSnackbar({ open: true, message: "Saved successfully!", severity: "success" });
-
           if (creatorIDGlobal) {
             const timestamp = Date.now();
             const url = `https://creatorapp.zohopublic.com/primedumpsterinc/internal-action/form-embed/Copy_of_Invoice_for_Signature/vX3jOTebmtZyOMX7R5frXxAa4zswgjxQO6z79XBTv41qYt9bKeanRkM5NKeX83WndSBUOHM86WJxe7R68F0s9u8nYGDXMQQRDKhH?recLinkID=${creatorIDGlobal}&viewLinkName=Copy_of_Invoice_for_Signature_Report&_ts=${timestamp}`;
@@ -251,36 +238,24 @@ export default function App() {
       await dynamicadding();
       await handleSaveAndPreview();
     } catch (err) {
-      console.error("Error in handleboth:", err);
+      console.error(err);
     }
   };
 
   return (
-
     <Box
       sx={{
-        height: "80vh",
+        height: "95vh",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
         bgcolor: "#F5F7FA",
-        borderRadius: 3,
-        overflow: "hidden",
-        margin: 9,
       }}
     >
-      <Grid container spacing={2} sx={{ height: "100%" }}>
-
-        {/* LEFT SECTION */}
-        <Grid
-          size={6}
-          sx={{
-            height: "100%",
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
+      <Grid container spacing={2} sx={{ width: "60%" }}>
+        <Grid size={12}>
           <Paper
             sx={{
-              flex: 1,
               p: 2,
               borderRadius: 3,
               boxShadow: "0 6px 20px rgba(194, 27, 27, 0.07)",
@@ -289,151 +264,113 @@ export default function App() {
               flexDirection: "column",
               gap: 3,
               overflow: "auto",
-            }}>
+            }}
+          >
+            <Box>
+              <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
+                Task Type
+              </Typography>
 
+              <Divider sx={{ mb: 2 }} />
 
-            <Paper
-              sx={{
-                flex: 1,
-                borderRadius: 3,
-                boxShadow: "none",
-                background: "#fff",
-                display: "flex",
-                flexDirection: "column",
-                gap: 3,
-                overflow: "auto",
-              }}
-            >
-
-              <Box>
-                <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-                  Task Type
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: 1.5,
+                  mt: 1,
+                  borderRadius: 2,
+                  bgcolor: "#F3F6FB",
+                }}
+              >
+                <Typography fontSize={15} fontWeight={500}>
+                  {taskType || "Loading..."}
                 </Typography>
+              </Paper>
+            </Box>
 
-                <Divider sx={{ mb: 2 }} />
-
-                <Paper
-                  variant="outlined"
-                  sx={{
-                    p: 1.5,
-                    mt: 1,
-                    borderRadius: 2,
-                    bgcolor: "#F3F6FB",
-
-                  }}
-                >
-                  <Typography fontSize={15} fontWeight={500}>
-                    {taskType || "Loading..."}
-                  </Typography>
-                </Paper>
-              </Box>
-
-              {/* Editable Sections */}
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, }}>
-                {/* SUMMARY EDITOR */}
-                <Box sx={{ flex: 1, position: "relative" }}>
-                  <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>
-                    Summary of Work
-                  </Typography>
-                  <Paper
-                    sx={{
-                      p: 1.5,
-                      height: "260px",
-                      overflow: "hidden",
-                      border: "none",
-                    }}
-                  >
-                    {htmlMode ? (
-                      <textarea
-                        value={summary}
-                        onChange={(e) => setSummary(e.target.value)}
-                        style={{
-                          width: "100%",
-                          height: "200px",
-                          padding: "10px",
-                          fontFamily: "monospace",
-                          border: "1px solid #ddd",
-                          borderRadius: 8
-                        }}
-                      />
-                    ) : (
-                      <ReactQuill
-                        theme="snow"
-                        value={summary}
-                        onChange={setSummary}
-                        readOnly={loading}
-                        placeholder={loading ? "Loading..." : "Write summary..."}
-                        style={{ height: "200px" }}
-                        modules={fullEditorModules}
-                      />
-                    )}
-
-                  </Paper>
-
-                  {loading && (
-                    <Box
-                      sx={{
-                        position: "absolute",
-                        inset: 0,
-                        display: "flex",
-                        justifyContent: "center",
-                        alignItems: "center",
-                        zIndex: 10,
-                        borderRadius: 2,
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <Box sx={{ position: "relative" }}>
+                <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>
+                  Summary of Work
+                </Typography>
+                <Paper sx={{ p: 1.5, height: "260px", overflow: "hidden", border: "none" }}>
+                  {htmlMode ? (
+                    <textarea
+                      value={summary}
+                      onChange={(e) => setSummary(e.target.value)}
+                      style={{
+                        width: "100%",
+                        height: "200px",
+                        padding: "10px",
+                        fontFamily: "monospace",
+                        border: "1px solid #ddd",
+                        borderRadius: 8,
                       }}
-                    >
-                      <CircularProgress />
-                    </Box>
-                  )}
-                </Box>
-
-                {/* IMPORTANT NOTICE EDITOR */}
-                <Box sx={{ flex: 1, position: "relative" }}>
-                  <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>
-                    Important Notice
-                  </Typography>
-                  <Paper
-                    sx={{
-                      p: 1.5,
-                      height: "260px",
-                      overflow: "hidden",
-                      border: "none",
-                    }}
-                  >
+                    />
+                  ) : (
                     <ReactQuill
                       theme="snow"
-                      value={importantNotice}
-                      onChange={setImportantNotice}
+                      value={summary}
+                      onChange={setSummary}
                       readOnly={loading}
-                      placeholder={loading ? "Loading..." : "Write notice..."}
-                      style={{ height: "200px", border: "none" }}
+                      placeholder={loading ? "Loading..." : "Write summary..."}
+                      style={{ height: "200px" }}
                       modules={fullEditorModules}
                     />
-                  </Paper>
-
-                  {loading && (
-                    <Box
-                      sx={{
-                        position: "absolute",
-                        inset: 0,
-                        bgcolor: "rgba(255,255,255,0.7)",
-                        display: "flex",
-                        justifyContent: "center",
-                        alignItems: "center",
-                        zIndex: 10,
-                        borderRadius: 2,
-                      }}
-                    >
-                      <CircularProgress />
-                    </Box>
                   )}
-                </Box>
-              </Box>
-            </Paper>
-            {/* SAVE BUTTON */}
-            {/* <Box sx={{ display: "flex", justifyContent: "flex-end" }}> */}
-            <Button
+                </Paper>
 
+                {loading && (
+                  <Box
+                    sx={{
+                      position: "absolute",
+                      inset: 0,
+                      display: "flex",
+                      justifyContent: "center",
+                      alignItems: "center",
+                      zIndex: 10,
+                    }}
+                  >
+                    <CircularProgress />
+                  </Box>
+                )}
+              </Box>
+
+              <Box sx={{ position: "relative" }}>
+                <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>
+                  Important Notice
+                </Typography>
+                <Paper sx={{ p: 1.5, height: "260px", overflow: "hidden", border: "none" }}>
+                  <ReactQuill
+                    theme="snow"
+                    value={importantNotice}
+                    onChange={setImportantNotice}
+                    readOnly={loading}
+                    placeholder={loading ? "Loading..." : "Write notice..."}
+                    style={{ height: "200px" }}
+                    modules={fullEditorModules}
+                  />
+                </Paper>
+
+                {loading && (
+                  <Box
+                    sx={{
+                      position: "absolute",
+                      inset: 0,
+                      bgcolor: "rgba(255,255,255,0.7)",
+                      display: "flex",
+                      justifyContent: "center",
+                      alignItems: "center",
+                      zIndex: 10,
+                    }}
+                  >
+                    <CircularProgress />
+                  </Box>
+                )}
+              </Box>
+            </Box>
+
+            <Button
               variant="contained"
               size="large"
               onClick={handleboth}
@@ -450,91 +387,38 @@ export default function App() {
             >
               {loading ? (
                 <>
-                  <CircularProgress size={18} sx={{ mr: 1 }} /> Saving...
+                  <CircularProgress size={18} sx={{ mr: 1 }} /> Proceed to Next Stage...
                 </>
               ) : (
-                "Save & Preview"
+                "Proceed to Next Stage"
               )}
             </Button>
           </Paper>
-          {/* </Box> */}
         </Grid>
-
-        {/* RIGHT SECTION — PREVIEW */}
-        <Grid size={6} sx={{ height: "100%", display: "flex" }}>
-          <Paper
-            sx={{
-              flex: 1,
-              p: 2,                         
-              borderRadius: 3,
-              border: "1px solid #e0e0e0",
-              boxShadow: "0 6px 20px rgba(235, 232, 241, 0.06)",
-              backgroundColor: "#fff",
-              display: "flex",
-              flexDirection: "column",
-              overflow: "hidden",
-              boxSizing: "border-box"
-            }}
-          >
-            <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-              Invoice Preview
-            </Typography>
-
-            <Divider sx={{ mb: 2 }} />
-
-            <Box
-              sx={{
-                flex: 1,
-                overflow: "hidden",     
-                borderRadius: 2,
-                bgcolor: "#F7F9FC",
-                position: "relative",
-                p: 1
-              }}
-            >
-              {showPreview && previewURL ? (
-                <iframe
-                  src={previewURL}
-                  style={{
-                    width: "100%",
-                    height: "100%",       
-                    border: "none",
-                    borderRadius: 8,
-                  }}
-                  title="Invoice Preview"
-                />
-              ) : (
-                <Box
-                  sx={{
-                    height: "100%",
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    color: "#888",
-                    fontStyle: "italic",
-                  }}
-                >
-                  Save to generate preview
-                </Box>
-              )}
-            </Box>
-          </Paper>
-        </Grid>
-
-
-        {/* SNACKBAR */}
-        <Snackbar
-          open={snackbar.open}
-          autoHideDuration={3500}
-          onClose={() => setSnackbar((s) => ({ ...s, open: false }))}
-          anchorOrigin={{ vertical: "top", horizontal: "center" }}
-        >
-          <Alert severity={snackbar.severity} sx={{ width: "100%" }}>
-            {snackbar.message}
-          </Alert>
-        </Snackbar>
-
       </Grid>
-    </Box >
+
+      <PreviewModal
+        open={showPreview}
+        onClose={() => setShowPreview(false)}
+        onBackdropClick={(e) => {
+        e.stopPropagation();
+        }}
+        previewURL={previewURL}
+        summary={summary}
+        importantNoticeText={importantNotice}
+      />
+
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={3500}
+        onClose={() => setSnackbar((s) => ({ ...s, open: false }))}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      >
+        <Alert severity={snackbar.severity} sx={{ width: "100%" }}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
+    </Box>
   );
 }
